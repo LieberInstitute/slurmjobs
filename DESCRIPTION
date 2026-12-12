@@ -1,7 +1,7 @@
 Package: slurmjobs
 Title: Helper Functions for SLURM jobs
-Version: 1.5.0
-Date: 2026-11-03
+Version: 1.5.1
+Date: 2026-12-12
 Authors@R: 
     person("Nicholas J.", "Eagles", email = "nickeagles77@gmail.com", role = c("aut", "cre"),
            comment = c(ORCID = "0000-0002-9808-5254"))

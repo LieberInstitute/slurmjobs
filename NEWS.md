@@ -1,3 +1,14 @@
+# slurmjobs 1.5.1
+
+MINOR IMPROVEMENTS
+
+* Updated the GitHub Actions workflow with `biocthis::use_bioc_github_action()`
+from `biocthis` version 1.25.24, keeping the lines specific to `slurmjobs`.
+* Added the R-universe GitHub Actions workflow with
+`biocthis::use_bioc_runiverse_action()`. It runs the same build, check, and
+`BiocCheck` steps that R-universe runs for Bioconductor packages. The `README`
+now has a badge for the results of this workflow.
+
 # slurmjobs 1.5.0
 
 NEW FEATURES
