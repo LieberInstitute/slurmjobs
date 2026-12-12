@@ -8,6 +8,9 @@ from `biocthis` version 1.25.24, keeping the lines specific to `slurmjobs`.
 `biocthis::use_bioc_runiverse_action()`. It runs the same build, check, and
 `BiocCheck` steps that R-universe runs for Bioconductor packages. The `README`
 now has a badge for the results of this workflow.
+* The `URL` field of `DESCRIPTION` and `_pkgdown.yml` now include the URL of
+the documentation website, as `pkgdown::check_pkgdown()` requires. `BugReports`
+now points to the GitHub issues, since `slurmjobs` is not on Bioconductor.
 
 # slurmjobs 1.5.0
 
