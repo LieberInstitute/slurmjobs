@@ -7,13 +7,17 @@
     ancestor <- path
     while (!.renumber_path_exists(ancestor)) {
         parent <- dirname(ancestor)
-        if (identical(parent, ancestor)) stop("Cannot resolve path: ", path)
+        if (identical(parent, ancestor)) {
+            cli::cli_abort("Cannot resolve path {.path {path}}.")
+        }
         suffix <- c(basename(ancestor), suffix)
         ancestor <- parent
     }
     if (fs::link_exists(ancestor) && !file.exists(ancestor)) {
-        stop("The proposed renaming plan includes a dangling linked path: ", path,
-            call. = FALSE)
+        cli::cli_abort(c(
+            "The proposed renaming plan includes a dangling linked path.",
+            "x" = "Dangling linked path: {.path {path}}."
+        ), call = NULL)
     }
     resolved <- normalizePath(ancestor, winslash = "/", mustWork = TRUE)
     if (length(suffix)) {
@@ -25,7 +29,10 @@
 .renumber_assert_within <- function(paths, base_dir, reject_aliases = FALSE,
         scope_name = "'base_dir'") {
     if (!is.character(paths) || anyNA(paths) || any(!nzchar(paths))) {
-        stop("The proposed renaming plan includes an invalid path.", call. = FALSE)
+        cli::cli_abort(
+            "The proposed renaming plan includes an invalid path.",
+            call = NULL
+        )
     }
     # base_dir is the fixed physical root established at entry, not a path to
     # re-resolve to a new location if an ancestor is replaced during execution.
@@ -48,13 +55,19 @@
         # diagnostics and input order for dangling links and other failures.
         resolved <- if (resolvable[i]) resolved_paths[i] else .renumber_resolve_path(path)
         if (!is.null(prefix) && !startsWith(resolved, prefix)) {
-            stop("The proposed renaming plan includes a path outside ", scope_name,
-                " (", base_dir, "): ", path, call. = FALSE)
+            cli::cli_abort(c(
+                "The proposed renaming plan includes a path outside
+                {scope_name} ({.path {base_dir}}).",
+                "x" = "Path outside: {.path {path}}."
+            ), call = NULL)
         }
         if (reject_aliases && exists[i]) {
             if (links[i] || (info$type[i] == "file" && info$hard_links[i] > 1)) {
-                stop("The proposed renaming plan includes a linked or non-regular target: ",
-                    path, call. = FALSE)
+                cli::cli_abort(c(
+                    "The proposed renaming plan includes a linked or
+                    non-regular target.",
+                    "x" = "Linked or non-regular target: {.path {path}}."
+                ), call = NULL)
             }
         }
     }
@@ -69,7 +82,10 @@
     directory <- as.character(fs::path_norm(directory))
     expected <- as.character(fs::path_norm(file.path(base_dir, ".slurmjobs-renumber")))
     if (!identical(directory, expected) || fs::link_exists(directory)) {
-        stop("Recovery directory moved or linked; refusing changes outside its original base_dir.")
+        cli::cli_abort(
+            "Recovery directory moved or linked; refusing changes outside its
+            original {.arg base_dir}."
+        )
     }
     .renumber_assert_within(directory, base_dir, reject_aliases = TRUE)
     .renumber_assert_within(c(journal$prepared, journal$backups), directory,
@@ -107,8 +123,11 @@
         if (length(existing)) {
             info <- fs::file_info(existing, fail = TRUE)
             if (any(info$type != "file")) {
-                stop("Log targets must be regular files: ",
-                    paste(existing[info$type != "file"], collapse = ", "), call. = FALSE)
+                not_files <- existing[info$type != "file"]
+                cli::cli_abort(c(
+                    "Log targets must be regular files.",
+                    "x" = "Not regular file{?s}: {.path {not_files}}."
+                ), call = NULL)
             }
         }
     }
@@ -128,7 +147,7 @@
         if (is.null(policy) || !is.logical(policy$protect) || length(policy$protect) != 1L ||
             is.na(policy$protect) || (policy$protect &&
                 (!is.character(policy$root) || length(policy$root) != 1L || is.na(policy$root)))) {
-            stop("Missing or invalid saved log protection policy.")
+            cli::cli_abort("Missing or invalid saved log protection policy.")
         }
         .renumber_assert_log_paths(paths, if (policy$protect) policy$root else NULL,
             reject_aliases = TRUE)

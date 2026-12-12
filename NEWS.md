@@ -1,3 +1,15 @@
+# slurmjobs 1.5.2
+
+SIGNIFICANT USER-VISIBLE CHANGES
+
+* `slurmjobs` now uses `cli` and `rlang` for its error, warning, and other
+messages, following the tidyverse style, as done in `biocthis` for
+<https://github.com/lcolladotor/biocthis/issues/47>. Errors from
+`renumber()` that trigger an automatic rollback keep their
+`slurmjobs_rename_error` class and `recovery_dir` and `recovered` fields, and
+now show the original error with "Caused by". The `sbatch` commands printed by
+`job_single()` and `job_loop()` are unchanged.
+
 # slurmjobs 1.5.1
 
 MINOR IMPROVEMENTS

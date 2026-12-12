@@ -25,11 +25,11 @@ test_that("job_loop", {
     expect_error(run_test(loops = list("hello")), "should be a named list")
     expect_error(
         run_test(loops = list("hello" = 1)),
-        "All elements of 'loops' should be character vectors."
+        "All elements of `loops` should be character vectors."
     )
     expect_error(
         run_test(email = "hello", loops = list("a" = letters)),
-        "'email' should be one of"
+        "`email` should be one of"
     )
     expect_error(
         run_test(cores = 0.5, loops = list("a" = letters)),

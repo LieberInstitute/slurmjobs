@@ -121,18 +121,35 @@ renumber <- function(
     ) {
     if (!is.logical(protect_log_location) || length(protect_log_location) != 1L ||
         is.na(protect_log_location)) {
-        stop("'protect_log_location' must be TRUE or FALSE.")
+        cli::cli_abort(c(
+            "{.arg protect_log_location} must be {.val {TRUE}} or
+            {.val {FALSE}}.",
+            "x" = "You supplied {.obj_type_friendly {protect_log_location}}."
+        ))
     }
     if (!dir.exists(base_dir)) {
-        stop("'base_dir' must exist.")
+        cli::cli_abort(c(
+            "{.arg base_dir} must exist.",
+            "x" = "{.path {base_dir}} does not exist."
+        ))
     }
     if (length(pre_before) != length(pre_after)) {
-        stop("'pre_before' and 'pre_after' must be the same length.")
+        cli::cli_abort(c(
+            "{.arg pre_before} and {.arg pre_after} must be the same length.",
+            "x" = "{.arg pre_before} has length {length(pre_before)} and
+            {.arg pre_after} has length {length(pre_after)}."
+        ))
     }
-    for (prefixes in list(pre_before, pre_after)) {
+    prefix_args <- list(pre_before = pre_before, pre_after = pre_after)
+    for (prefix_arg in names(prefix_args)) {
+        prefixes <- prefix_args[[prefix_arg]]
         if (!is.character(prefixes) || anyNA(prefixes) ||
             any(!nzchar(prefixes)) || any(grepl("[/\\\\]", prefixes))) {
-            stop("Prefixes must be non-empty character strings without path separators.")
+            cli::cli_abort(c(
+                "Prefixes must be non-empty character strings without path
+                separators.",
+                "x" = "Check {.arg {prefix_arg}}."
+            ))
         }
     }
     if (length(pre_before) == 0L) {
@@ -142,8 +159,11 @@ renumber <- function(
     log_root <- if (protect_log_location) .renumber_project_root() else NULL
     recovery_dir <- file.path(base_dir, ".slurmjobs-renumber")
     if (.renumber_path_exists(recovery_dir)) {
-        stop("An unfinished renumber operation exists. Inspect and run renumber_recover('",
-            recovery_dir, "').", call. = FALSE)
+        cli::cli_abort(c(
+            "An unfinished renumber operation exists.",
+            "i" = "Inspect and run
+            {.code renumber_recover('{recovery_dir}')}."
+        ))
     }
 
     all_files <- list.files(base_dir, full.names = TRUE)  
@@ -155,9 +175,11 @@ renumber <- function(
       
         #   Check the all the prefices in 'pre_before' match a file in 'base_dir'
         if (expect_matches && (length(matching_files) == 0)) {
-            stop(
-                "Prefix '", x, "' did not match a file in 'base_dir'. Consider setting 'expect_matches = FALSE' to ignore missing prefixes."
-            )
+            cli::cli_abort(c(
+                "Prefix {.val {x}} did not match a file in {.arg base_dir}.",
+                "i" = "Consider setting {.code expect_matches = FALSE} to
+                ignore missing prefixes."
+            ))
         }
         
         #   Prefices must uniquely specify basenames of files, a safety/
@@ -166,9 +188,12 @@ renumber <- function(
         matching_base <- .renumber_stems(matching_paths, x)
         prefix_stems[[i]] <- unique(matching_base)
         if (length(unique(matching_base)) > 1) {
-            stop(
-                "Prefix '", x, "' matches multiple files with different base names, which is usually unintentional. If this was actually desired, consider modifying 'pre_before' to be more specific."
-            )
+            cli::cli_abort(c(
+                "Prefix {.val {x}} matches multiple files with different base
+                names, which is usually unintentional.",
+                "i" = "If this was actually desired, consider modifying
+                {.arg pre_before} to be more specific."
+            ))
         }
     }
 
@@ -218,7 +243,9 @@ renumber <- function(
 
 .renumber_validate_plan <- function(plan, base_dir, log_root = base_dir) {
     if (is.null(plan$is_log)) plan$is_log <- rep(FALSE, nrow(plan))
-    if (!is.logical(plan$is_log) || anyNA(plan$is_log)) stop("Invalid log provenance in rename plan.")
+    if (!is.logical(plan$is_log) || anyNA(plan$is_log)) {
+        cli::cli_abort("Invalid log provenance in rename plan.")
+    }
     .renumber_assert_plan(plan, base_dir, log_root)
     plan <- data.frame(
         before = .renumber_canonical_paths(plan$before),
@@ -230,7 +257,9 @@ renumber <- function(
         sub("temp_slurmjobs$", "", basename(plan$staged)))
     .renumber_assert_plan(data.frame(before = plan$before, after = plan$final,
         is_log = plan$is_log), base_dir, log_root)
-    reject <- function(reason) stop("The proposed renaming plan ", reason, call. = FALSE)
+    reject <- function(reason) {
+        cli::cli_abort("The proposed renaming plan {reason}", call = NULL)
+    }
     if (anyDuplicated(plan$before)) reject("has duplicate source paths.")
     if (anyDuplicated(plan$staged) || anyDuplicated(plan$final)) {
         reject("has duplicate destination paths.")
@@ -243,8 +272,11 @@ renumber <- function(
     if (any(!.renumber_path_exists(plan$before))) reject("has missing source paths.")
     occupied <- .renumber_path_exists(plan$final) & !plan$final %in% plan$before
     if (any(occupied)) {
-        reject(paste0("would overwrite an existing destination: ",
-            paste(plan$final[occupied], collapse = ", ")))
+        cli::cli_abort(c(
+            "The proposed renaming plan would overwrite an existing
+            destination.",
+            "x" = "Existing destination{?s}: {.path {plan$final[occupied]}}."
+        ), call = NULL)
     }
     if (any(.renumber_path_exists(plan$staged))) {
         reject("would overwrite an existing temporary path.")
@@ -282,10 +314,11 @@ renumber <- function(
 
     if (is_shell) {
         if (length(file_before) > 1) {
-            stop(
-                "Expected at most one shell script with prefix '", 
-                this_pre_before, "'. Found ", length(file_before), "."
-            )
+            cli::cli_abort(c(
+                "Expected at most one shell script with prefix
+                {.val {this_pre_before}}.",
+                "x" = "Found {length(file_before)}: {.file {basename(file_before)}}."
+            ))
         }
     }
 
@@ -403,7 +436,9 @@ renumber <- function(
 
 .renumber_replace_prefix <- function(names, before, after) {
     if (!length(names)) return(character())
-    if (!all(startsWith(names, before))) stop("Internal literal prefix mismatch.")
+    if (!all(startsWith(names, before))) {
+        cli::cli_abort("Internal literal prefix mismatch.")
+    }
     paste0(after, substring(names, nchar(before) + 1L))
 }
 
@@ -421,7 +456,7 @@ renumber <- function(
 
 .renumber_log_matches <- function(names, stem) {
     if (is.null(stem) || length(stem) != 1L || !nzchar(stem)) {
-        stop("Log discovery requires one full script stem.")
+        cli::cli_abort("Log discovery requires one full script stem.")
     }
     stems <- tools::file_path_sans_ext(names)
     dotted <- startsWith(stems, paste0(stem, "."))

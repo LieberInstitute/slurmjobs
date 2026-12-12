@@ -62,16 +62,19 @@ array_submit <- function(name, task_ids = NULL, submit = FALSE, restore = TRUE, 
 
     if (is.null(task_ids)) {
         if (verbose) {
-            message("Attempting to automatically find failed task IDs since 'task_ids' was NULL.")
+            cli::cli_inform(c(
+                "i" = "Attempting to automatically find failed task IDs since
+                {.arg task_ids} was {.code NULL}."
+            ))
         }
 
         #   Various errors may arise when trying to infer failed task IDs
         #   automatically. In all cases, suggest specifying 'task_ids'
         #   explicitly
-        err_string <- paste(
-            "Please specify 'task_ids' explicitly, as the array does not appear to have",
-            "been generated with 'job_single()'/'job_loop()' or have been run completely",
-            sep = "\\n"
+        err_hint <- c(
+            "i" = "Please specify {.arg task_ids} explicitly, as the array does
+            not appear to have been generated with {.fn job_single} or
+            {.fn job_loop}, or to have been run completely."
         )
 
         #-----------------------------------------------------------------------
@@ -90,18 +93,17 @@ array_submit <- function(name, task_ids = NULL, submit = FALSE, restore = TRUE, 
         }
 
         if (verbose) {
-            message(sprintf("The highest task in %s.sh was %s.", name, max_task))
+            cli::cli_inform(c(
+                "i" = "The highest task in {.file {name}.sh} was {max_task}."
+            ))
         }
 
         #   Halt with an error if it couldn't be found
         if (is.na(max_task)) {
-            stop(
-                paste(
-                    "Failed to find the highest task of the original array job.",
-                    err_string,
-                    sep = "\\n"
-                )
-            )
+            cli::cli_abort(c(
+                "Failed to find the highest task of the original array job.",
+                err_hint
+            ))
         }
 
         #-----------------------------------------------------------------------
@@ -132,22 +134,19 @@ array_submit <- function(name, task_ids = NULL, submit = FALSE, restore = TRUE, 
         )
 
         if (verbose) {
-            message(
-                sprintf(
-                    "Found the log path %s for the highest array task.", max_log
-                )
-            )
+            cli::cli_inform(c(
+                "i" = "Found the log path {.path {max_log}} for the highest
+                array task."
+            ))
         }
 
         #   Halt if anything unexpected occurs when finding the log file
         if (is.na(max_log) || length(max_log) != 1) {
-            stop(
-                paste(
-                    "Failed to find the original log for the highest task in the array.",
-                    err_string,
-                    sep = "\\n"
-                )
-            )
+            cli::cli_abort(c(
+                "Failed to find the original log for the highest task in the
+                array.",
+                err_hint
+            ))
         }
 
         #-----------------------------------------------------------------------
@@ -159,34 +158,26 @@ array_submit <- function(name, task_ids = NULL, submit = FALSE, restore = TRUE, 
         if (file.exists(max_log)) {
             max_log <- readLines(max_log)
         } else {
-            stop(
-                paste(
-                    "Could not find the log from the original array job.",
-                    err_string,
-                    sep = "\\n"
-                )
-            )
+            cli::cli_abort(c(
+                "Could not find the log from the original array job.",
+                err_hint
+            ))
         }
         orig_job_id <- max_log[grep("^Job id: ", max_log)] |>
             str_extract("[0-9]+")
 
         if (verbose) {
-            message(
-                sprintf(
-                    "Found %s as the job ID for the highest array task",
-                    orig_job_id
-                )
-            )
+            cli::cli_inform(c(
+                "i" = "Found {orig_job_id} as the job ID for the highest array
+                task."
+            ))
         }
 
         if (is.na(orig_job_id)) {
-            stop(
-                paste(
-                    "Failed to find the job ID of the original array job.",
-                    err_string,
-                    sep = "\\n"
-                )
-            )
+            cli::cli_abort(c(
+                "Failed to find the job ID of the original array job.",
+                err_hint
+            ))
         }
 
         #-----------------------------------------------------------------------
@@ -198,27 +189,24 @@ array_submit <- function(name, task_ids = NULL, submit = FALSE, restore = TRUE, 
             pull(array_task_id)
 
         if (verbose) {
-            message("The following task IDs failed:")
+            cli::cli_inform(c("i" = "The following task IDs failed:"))
             print(task_ids)
         }
 
         if (any(is.na(task_ids))) {
-            stop(
-                paste(
-                    "Failed to find failed tasks of the original array job",
-                    err_string,
-                    sep = "\\n"
-                )
-            )
+            cli::cli_abort(c(
+                "Failed to find failed tasks of the original array job.",
+                err_hint
+            ))
         }
     }
 
     t_line <- grep("^#SBATCH --array=", job_original)
     if (length(t_line) != 1) {
-        stop("Could not find the line that specifies that this is an array job,\n",
-            "that is, the line that starts with: '#SBATCH --array='",
-            call. = FALSE
-        )
+        cli::cli_abort(c(
+            "Could not find the line that specifies that this is an array job.",
+            "i" = "That is, the line that starts with {.code #SBATCH --array=}."
+        ))
     }
 
     #   Just replace the array line with the specified tasks, and overwrite the
@@ -232,7 +220,9 @@ array_submit <- function(name, task_ids = NULL, submit = FALSE, restore = TRUE, 
 
     #   Invoke (sbatch) the modified script if requested
     if (submit) {
-        message(paste(Sys.time(), "Resubmitting the specified tasks."))
+        cli::cli_inform(c(
+            "i" = "{format(Sys.time())} Resubmitting the specified tasks."
+        ))
 
         #   Some paths in the shell script are relative and we therefore must
         #   submit the script from the original directory

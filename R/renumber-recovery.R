@@ -43,11 +43,15 @@
     # Windows base rename does not replace an existing file. Keep a previous
     # generation until the new journal has been installed successfully.
     previous <- file.path(directory, "journal-previous.rds")
-    if (file.exists(previous) && !file.remove(previous)) stop("Cannot rotate recovery journal.")
-    if (file.exists(destination) && !file.rename(destination, previous)) {
-        stop("Cannot preserve recovery journal.")
+    if (file.exists(previous) && !file.remove(previous)) {
+        cli::cli_abort("Cannot rotate recovery journal.")
     }
-    if (!file.rename(temporary, destination)) stop("Cannot save recovery journal.")
+    if (file.exists(destination) && !file.rename(destination, previous)) {
+        cli::cli_abort("Cannot preserve recovery journal.")
+    }
+    if (!file.rename(temporary, destination)) {
+        cli::cli_abort("Cannot save recovery journal.")
+    }
     invisible(NULL)
 }
 
@@ -59,14 +63,21 @@
         journal <- tryCatch(readRDS(path), error = function(e) NULL)
         if (is.list(journal) && (identical(journal$format, 1L) || identical(journal$format, 2L))) return(journal)
     }
-    stop("No readable recovery journal in: ", directory, call. = FALSE)
+    cli::cli_abort("No readable recovery journal in {.path {directory}}.",
+        call = NULL)
 }
 
 .renumber_move <- function(from, to) {
-    if (!.renumber_path_exists(from)) stop("Missing move source: ", from)
-    if (.renumber_path_exists(to)) stop("Occupied move destination: ", to)
+    if (!.renumber_path_exists(from)) {
+        cli::cli_abort("Missing move source: {.path {from}}.")
+    }
+    if (.renumber_path_exists(to)) {
+        cli::cli_abort("Occupied move destination: {.path {to}}.")
+    }
     # This check and rename are separate: callers must exclude concurrent writers.
-    if (!file.rename(from, to)) stop("Could not rename '", from, "' to '", to, "'.")
+    if (!file.rename(from, to)) {
+        cli::cli_abort("Could not rename {.path {from}} to {.path {to}}.")
+    }
     invisible(NULL)
 }
 
@@ -86,19 +97,27 @@
     entries <- list.files(directory, all.files = TRUE, no.. = TRUE, full.names = TRUE)
     if (any(!basename(entries) %in% allowed) ||
         any(dir.exists(entries) | fs::link_exists(entries))) {
-        stop("Unexpected entries in recovery directory; retained for inspection: ", directory)
+        cli::cli_abort(c(
+            "Unexpected entries in recovery directory
+            {.path {directory}}.",
+            "i" = "It was retained for inspection."
+        ))
     }
     # Remove recovery metadata last, so interrupted cleanup remains retryable.
     data <- entries[!basename(entries) %in% c("journal.rds", "journal-next.rds", "journal-previous.rds")]
-    if (length(data) && !all(file.remove(data))) stop("Cannot clean up recovery files: ", directory)
+    if (length(data) && !all(file.remove(data))) {
+        cli::cli_abort("Cannot clean up recovery files in {.path {directory}}.")
+    }
     metadata <- entries[!entries %in% data]
-    if (length(metadata) && !all(file.remove(metadata))) stop("Cannot clean up recovery journal: ", directory)
+    if (length(metadata) && !all(file.remove(metadata))) {
+        cli::cli_abort("Cannot clean up recovery journal in {.path {directory}}.")
+    }
     if (unlink(directory, recursive = FALSE) != 0L || dir.exists(directory)) {
         # unlink on some platforms does not remove an empty directory without recursive.
         if (dir.exists(directory) && !length(list.files(directory, all.files = TRUE, no.. = TRUE))) {
             if (unlink(directory, recursive = TRUE) == 0L) return(invisible(NULL))
         }
-        stop("Cannot remove empty recovery directory: ", directory)
+        cli::cli_abort("Cannot remove empty recovery directory {.path {directory}}.")
     }
     invisible(NULL)
 }
@@ -134,13 +153,19 @@
 #' @export
 renumber_recover <- function(recovery_dir) {
     if (basename(recovery_dir) != ".slurmjobs-renumber" || fs::link_exists(recovery_dir)) {
-        stop("Expected an unlinked .slurmjobs-renumber recovery directory.")
+        cli::cli_abort(c(
+            "Expected an unlinked {.file .slurmjobs-renumber} recovery
+            directory.",
+            "x" = "You supplied {.path {recovery_dir}}."
+        ))
     }
     directory <- normalizePath(recovery_dir, winslash = "/", mustWork = TRUE)
     # A session can stop after deleting the journal but before removing its
     # now-empty directory. Explicit recovery may finish that last cleanup step.
     if (!length(list.files(directory, all.files = TRUE, no.. = TRUE))) {
-        if (unlink(directory, recursive = TRUE) != 0L) stop("Cannot remove empty recovery directory.")
+        if (unlink(directory, recursive = TRUE) != 0L) {
+            cli::cli_abort("Cannot remove empty recovery directory {.path {directory}}.")
+        }
         return(invisible(NULL))
     }
     # Validate metadata paths before reading a potentially redirected journal.
@@ -163,9 +188,12 @@ renumber_recover <- function(recovery_dir) {
                 } else if (!.renumber_path_exists(operation$from) && at_destination) {
                     .renumber_move(operation$to, operation$from)
                 } else {
-                    stop("Recovery conflict for '", operation$from, "' and '", operation$to,
-                        "'. No replacement attempted; journal retained in: ", directory,
-                        call. = FALSE)
+                    cli::cli_abort(c(
+                        "Recovery conflict for {.path {operation$from}} and
+                        {.path {operation$to}}.",
+                        "i" = "No replacement attempted; journal retained in
+                        {.path {directory}}."
+                    ), call = NULL)
                 }
             }
             journal$operations <- journal$operations[-index]
@@ -198,7 +226,7 @@ renumber_recover <- function(recovery_dir) {
         info <- fs::file_info(path)
         if (fs::link_exists(path) || info$type != "file" || info$hard_links > 1 ||
             normalizePath(path, winslash = "/", mustWork = TRUE) != .renumber_canonical_paths(path)) {
-            stop("Cannot edit a linked or non-regular script: ", path)
+            cli::cli_abort("Cannot edit a linked or non-regular script: {.path {path}}.")
         }
         original <- readBin(path, "raw", n = info$size)
         edited <- .renumber_edit_bytes(original, replacements)
@@ -207,12 +235,12 @@ renumber_recover <- function(recovery_dir) {
         prepared <- file.path(directory, paste0("prepared-", index))
         writeBin(edited, prepared)
         if (!identical(readBin(prepared, "raw", n = file.info(prepared)$size), edited)) {
-            stop("Prepared script verification failed: ", path)
+            cli::cli_abort("Prepared script verification failed: {.path {path}}.")
         }
         backup <- file.path(directory, paste0("original-", index))
         writeBin(original, backup)
         if (!identical(.renumber_read_bytes(backup), original)) {
-            stop("Original script backup verification failed: ", path)
+            cli::cli_abort("Original script backup verification failed: {.path {path}}.")
         }
         edits[[index]] <- list(path = path, prepared = prepared, backup = backup,
             stamp = .renumber_stamp(path), original_hash = .renumber_hash(backup),
@@ -230,7 +258,7 @@ renumber_recover <- function(recovery_dir) {
         is_log = plan$is_log), base_dir, log_root)
     .renumber_assert_within(c(files, directory), base_dir, reject_aliases = TRUE)
     if (!dir.create(directory, mode = "0700", showWarnings = FALSE)) {
-        stop("Cannot create recovery directory: ", directory)
+        cli::cli_abort("Cannot create recovery directory {.path {directory}}.")
     }
     state <- new.env(parent = emptyenv())
     state$directory <- directory
@@ -248,30 +276,38 @@ renumber_recover <- function(recovery_dir) {
         durable_commit <- tryCatch(
             identical(.renumber_read_journal(directory)$status, "committed"),
             error = function(e) FALSE)
+        # The original error is the parent, so its message is shown after
+        # ours with "Caused by".
         if (committed || durable_commit) {
-            stop("Renumbering completed, but cleanup failed. Run renumber_recover('",
-                directory, "'): ", conditionMessage(error), call. = FALSE)
+            cli::cli_abort(c(
+                "Renumbering completed, but cleanup failed.",
+                "i" = "Run {.code renumber_recover('{directory}')}."
+            ), parent = error, call = NULL)
         }
         recovery_error <- tryCatch({
             suspendInterrupts(renumber_recover(directory))
             NULL
         }, error = identity)
-        message <- if (is.null(recovery_error)) {
-            paste0("Renumbering failed; changes from this call were rolled back: ", conditionMessage(error))
+        failure_message <- if (is.null(recovery_error)) {
+            "Renumbering failed; changes from this call were rolled back."
         } else {
-            paste0("Renumbering failed: ", conditionMessage(error),
-                ". Automatic recovery stopped: ", conditionMessage(recovery_error),
-                ". Inspect and run renumber_recover('", directory, "').")
+            c(
+                "Renumbering failed.",
+                "x" = "Automatic recovery stopped:
+                {conditionMessage(recovery_error)}",
+                "i" = "Inspect and run
+                {.code renumber_recover('{directory}')}."
+            )
         }
-        stop(structure(list(message = message, call = NULL, recovery_dir = directory,
-            recovered = is.null(recovery_error), parent = error),
-            class = c("slurmjobs_rename_error", "error", "condition")))
+        cli::cli_abort(failure_message,
+            class = "slurmjobs_rename_error", recovery_dir = directory,
+            recovered = is.null(recovery_error), parent = error, call = NULL)
     }
     tryCatch({
         inventory <- .renumber_inventory(unique(c(plan$before, files)))
         edits <- .renumber_prepare(files, replacements, directory)
         if (!identical(inventory, .renumber_inventory(unique(c(plan$before, files))))) {
-            stop("Inputs changed during preparation.")
+            cli::cli_abort("Inputs changed during preparation.")
         }
         .renumber_validate_plan(data.frame(before = plan$before, after = plan$staged,
             is_log = plan$is_log), base_dir, log_root)
@@ -299,7 +335,12 @@ renumber_recover <- function(recovery_dir) {
     result <- character()
     for (entry in entries) {
         if (dir.exists(entry)) {
-            if (fs::link_exists(entry)) stop("Cannot recursively edit through linked directory: ", entry)
+            if (fs::link_exists(entry)) {
+                cli::cli_abort(
+                    "Cannot recursively edit through linked directory:
+                    {.path {entry}}."
+                )
+            }
             result <- c(result, .renumber_code_files(entry))
         } else if (grepl("\\.(R|sh|py)$", entry)) {
             result <- c(result, entry)
@@ -314,7 +355,9 @@ renumber_recover <- function(recovery_dir) {
 
 .renumber_hash <- function(path) {
     value <- unname(tools::md5sum(path))
-    if (is.na(value)) stop("Cannot verify script bytes: ", path)
+    if (is.na(value)) {
+        cli::cli_abort("Cannot verify script bytes: {.path {path}}.")
+    }
     value
 }
 
@@ -343,23 +386,29 @@ renumber_recover <- function(recovery_dir) {
         reject_aliases = TRUE)
     if (!.renumber_matches(edit$path, edit$stamp) ||
         !identical(.renumber_hash(edit$path), edit$original_hash)) {
-        stop("Script changed before publication: ", edit$path)
+        cli::cli_abort("Script changed before publication: {.path {edit$path}}.")
     }
     if (!identical(.renumber_hash(edit$backup), edit$original_hash) ||
         !identical(.renumber_hash(edit$prepared), edit$edited_hash)) {
-        stop("Prepared script or original backup changed: ", edit$path)
+        cli::cli_abort(
+            "Prepared script or original backup changed: {.path {edit$path}}."
+        )
     }
     operation <- c(list(kind = "edit", state = "writing"), edit)
     index <- length(state$journal$operations) + 1L
     state$journal$operations[[index]] <- operation
     .renumber_save_journal(state$journal, state$directory)
     if (!.renumber_same_script(edit$path, edit$stamp)) {
-        stop("Script identity changed before writing: ", edit$path)
+        cli::cli_abort(
+            "Script identity changed before writing: {.path {edit$path}}."
+        )
     }
     .renumber_write_bytes(edit$path, .renumber_read_bytes(edit$prepared))
     if (!.renumber_same_script(edit$path, edit$stamp) ||
         !identical(.renumber_hash(edit$path), edit$edited_hash)) {
-        stop("Written script verification failed: ", edit$path)
+        cli::cli_abort(
+            "Written script verification failed: {.path {edit$path}}."
+        )
     }
     state$journal$operations[[index]]$state <- "written"
     .renumber_save_journal(state$journal, state$directory)
@@ -369,20 +418,29 @@ renumber_recover <- function(recovery_dir) {
 .renumber_recover_edit <- function(operation, journal, directory, index) {
     path <- operation$path
     if (!.renumber_same_script(path, operation$stamp)) {
-        stop("Recovery conflict: script identity or links changed: ", path,
-            ". Journal retained in: ", directory, call. = FALSE)
+        cli::cli_abort(c(
+            "Recovery conflict: script identity or links changed:
+            {.path {path}}.",
+            "i" = "Journal retained in {.path {directory}}."
+        ), call = NULL)
     }
     if (!.renumber_path_exists(operation$backup) || fs::link_exists(operation$backup) ||
         !identical(.renumber_hash(operation$backup), operation$original_hash)) {
-        stop("Original script backup is missing or changed: ", operation$backup,
-            ". Journal retained in: ", directory, call. = FALSE)
+        cli::cli_abort(c(
+            "Original script backup is missing or changed:
+            {.path {operation$backup}}.",
+            "i" = "Journal retained in {.path {directory}}."
+        ), call = NULL)
     }
     current_hash <- .renumber_hash(path)
     if (identical(current_hash, operation$original_hash)) return(invisible(NULL))
     if (identical(operation$state, "written") &&
         !identical(current_hash, operation$edited_hash)) {
-        stop("Recovery conflict: completed script edit changed: ", path,
-            ". Journal retained in: ", directory, call. = FALSE)
+        cli::cli_abort(c(
+            "Recovery conflict: completed script edit changed:
+            {.path {path}}.",
+            "i" = "Journal retained in {.path {directory}}."
+        ), call = NULL)
     }
     # Persist restoration intent before modifying the file, so a second session
     # can resume even if this restoration itself is interrupted part way through.
@@ -391,7 +449,7 @@ renumber_recover <- function(recovery_dir) {
     .renumber_write_bytes(path, .renumber_read_bytes(operation$backup))
     if (!.renumber_same_script(path, operation$stamp) ||
         !identical(.renumber_hash(path), operation$original_hash)) {
-        stop("Restored script verification failed: ", path)
+        cli::cli_abort("Restored script verification failed: {.path {path}}.")
     }
     invisible(NULL)
 }

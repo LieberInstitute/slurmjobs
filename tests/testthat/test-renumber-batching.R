@@ -61,12 +61,20 @@ test_that("batched checks preserve path failure ordering and diagnostics", {
     expect_true(file.symlink(file.path(root, "absent"), dangling))
     message_for <- function(paths) conditionMessage(tryCatch(
         .renumber_assert_within(paths, base, reject_aliases = TRUE), error = identity))
-    expect_identical(message_for(c(link, outside, dangling)),
-        paste0("The proposed renaming plan includes a linked or non-regular target: ", link))
-    expect_identical(message_for(c(outside, dangling, link)),
-        paste0("The proposed renaming plan includes a path outside 'base_dir' (", base, "): ", outside))
-    expect_identical(message_for(c(dangling, link, outside)),
-        paste0("The proposed renaming plan includes a dangling linked path: ", dangling))
+    # cli wraps long lines, so match the phrase and the path separately.
+    linked_message <- message_for(c(link, outside, dangling))
+    expect_match(linked_message,
+        "^The proposed renaming plan includes a linked or non-regular target")
+    expect_match(linked_message, link, fixed = TRUE)
+    outside_message <- message_for(c(outside, dangling, link))
+    expect_match(outside_message,
+        "^The proposed renaming plan includes a path outside 'base_dir'")
+    expect_match(outside_message, base, fixed = TRUE)
+    expect_match(outside_message, outside, fixed = TRUE)
+    dangling_message <- message_for(c(dangling, link, outside))
+    expect_match(dangling_message,
+        "^The proposed renaming plan includes a dangling linked path")
+    expect_match(dangling_message, dangling, fixed = TRUE)
     expect_no_error(.renumber_assert_within(c(target, link), base))
 })
 

@@ -4,10 +4,14 @@
 \alias{get_short_flags}
 \title{Find initials for a character vector}
 \usage{
-get_short_flags(vec)
+get_short_flags(vec, call = rlang::caller_env())
 }
 \arguments{
 \item{vec}{A character vector, assumed to start with alphabetical characters}
+
+\item{call}{The execution environment of the function that called
+\code{get_short_flags()}, used to name it in error messages. See
+\code{rlang::caller_env()}.}
 }
 \value{
 A character vector with the same length as \code{vec} giving unique

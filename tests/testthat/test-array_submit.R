@@ -139,7 +139,7 @@ test_that(
     {
         expect_error(
             run_test(basic_job, submit = FALSE, restore = FALSE),
-            "Please specify 'task_ids' explicitly"
+            "Please specify `task_ids` explicitly"
         )
     }
 )

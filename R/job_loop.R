@@ -31,13 +31,21 @@ job_loop <- function(loops, name, create_shell = FALSE, partition = "shared", me
     cores = 1L, tc = 20, email = "ALL", logdir = "logs", create_logdir = TRUE, create_script = create_shell) {
     ## Check that the loops are correctly defined
     if (!is.list(loops)) {
-        stop("'loops' should be a named list.", call. = FALSE)
+        cli::cli_abort(c(
+            "{.arg loops} should be a named list.",
+            "x" = "You supplied {.obj_type_friendly {loops}}."
+        ))
     }
     if (length(names(loops)) != length(loops)) {
-        stop("'loops' should be a named list.", call. = FALSE)
+        cli::cli_abort(c(
+            "{.arg loops} should be a named list.",
+            "x" = "The elements of {.arg loops} are not named."
+        ))
     }
     if (!all(purrr::map_lgl(loops, is.character))) {
-        stop("All elements of 'loops' should be character vectors.", call. = FALSE)
+        cli::cli_abort(
+            "All elements of {.arg loops} should be character vectors."
+        )
     }
 
     #   Grab the path to the shell script, and the shell script's name,
@@ -169,33 +177,27 @@ job_loop <- function(loops, name, create_shell = FALSE, partition = "shared", me
 
     ## Write each component to file?
     if (create_shell && create_script) {
-        message(
-            sprintf(
-                "%s Creating the shell file %s.sh and corresponding R script %s.R",
-                Sys.time(), name, name
-            )
-        )
+        cli::cli_inform(c(
+            "i" = "{format(Sys.time())} Creating the shell file
+            {.file {name}.sh} and corresponding R script {.file {name}.R}."
+        ))
         message(sprintf("To submit the script pair, use: sbatch %s", sh_file))
         writeLines(r_text, con = sub("\\.sh$", ".R", sh_file))
         writeLines(script_final, con = sh_file)
     } else {
         if (create_shell) {
-            message(
-                sprintf(
-                    "%s Creating the shell file %s.sh",
-                    Sys.time(), name
-                )
-            )
+            cli::cli_inform(c(
+                "i" = "{format(Sys.time())} Creating the shell file
+                {.file {name}.sh}."
+            ))
             message(sprintf("To submit the script pair, use: sbatch %s", sh_file))
             writeLines(script_final, con = sh_file)
         }
         if (create_script) {
-            message(
-                sprintf(
-                    "%s Creating the R script %s.R",
-                    Sys.time(), name
-                )
-            )
+            cli::cli_inform(c(
+                "i" = "{format(Sys.time())} Creating the R script
+                {.file {name}.R}."
+            ))
             writeLines(r_text, con = sub("\\.sh$", ".R", sh_file))
         }
     }

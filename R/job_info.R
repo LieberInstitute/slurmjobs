@@ -102,7 +102,10 @@ job_info <- function(user = Sys.getenv("USER"), partition = "shared") {
             coeff <- as.numeric(str_extract(mem_str, "[0-9]+"))
             unit <- str_extract(mem_str, "[KMG]$")
             if (!all(is.na(coeff) == is.na(unit))) {
-                stop("Failed to parse memory information. This is a slurmjobs bug!")
+                cli::cli_abort(c(
+                    "Failed to parse memory information.",
+                    "i" = "This is a {.pkg slurmjobs} bug!"
+                ))
             }
 
             mem_num <- case_when(

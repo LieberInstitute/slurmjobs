@@ -44,10 +44,16 @@ job_report <- function(job_id) {
         #   Verify assumptions: there should only be one row associated with
         #   multiple task IDs, and this should only occur for pending tasks
         if (length(has_multiple_tasks) > 1) {
-            stop("Bug: only expected one row containing a range of pending array tasks.")
+            cli::cli_abort(
+                "Bug: only expected one row containing a range of pending
+                array tasks."
+            )
         }
         if (job_df[has_multiple_tasks, "State"] != "PENDING") {
-            stop("Bug: multiple array tasks per row only expected to occur for pending tasks.")
+            cli::cli_abort(
+                "Bug: multiple array tasks per row only expected to occur for
+                pending tasks."
+            )
         }
 
         #   Determine the range of task IDs this array covers
@@ -118,11 +124,11 @@ job_report <- function(job_id) {
     rows_with_mem <- job_df$job_step %in% c("batch", "0")
 
     if (length(which(non_pd_rows)) != length(which(rows_with_mem))) {
-        error_message <- paste(
-            "Mismatch between number of non-pending jobs and number of jobs with memory",
-            "reported by 'sstat'. Probably a 'slurmjobs' bug!"
-        )
-        stop(error_message)
+        cli::cli_abort(c(
+            "Mismatch between number of non-pending jobs and number of jobs
+            with memory reported by {.code sstat}.",
+            "i" = "This is probably a {.pkg slurmjobs} bug!"
+        ))
     }
 
     #   Put memory info in the rows with "" 'job_step'
@@ -203,7 +209,10 @@ job_report <- function(job_id) {
         coeff <- as.numeric(str_extract(mem_str, "[0-9]+(\\.[0-9]+)?"))
         unit <- str_extract(mem_str, "[0-9]+(\\.[0-9]+)?([KMGTP]|)$", group = 2)
         if (!all(is.na(coeff) == is.na(unit))) {
-            stop("Failed to parse memory information. This is a slurmjobs bug!")
+            cli::cli_abort(c(
+                "Failed to parse memory information.",
+                "i" = "This is a {.pkg slurmjobs} bug!"
+            ))
         }
 
         mem_num <- case_when(

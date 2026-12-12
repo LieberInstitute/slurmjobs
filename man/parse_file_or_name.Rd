@@ -4,7 +4,7 @@
 \alias{parse_file_or_name}
 \title{Parse script name or path into shell script path}
 \usage{
-parse_file_or_name(name, should_exist, r_ok)
+parse_file_or_name(name, should_exist, r_ok, call = rlang::caller_env())
 }
 \arguments{
 \item{name}{A \code{character(1)} vector giving either the name or path
@@ -14,6 +14,10 @@ parse_file_or_name(name, should_exist, r_ok)
 must already exist; if FALSE, it must not exist}
 
 \item{r_ok}{A \code{logical(1)} vector. If TRUE, \code{name} may end in '.R'}
+
+\item{call}{The execution environment of the function that called
+\code{parse_file_or_name()}, used to name it in error messages. See
+\code{rlang::caller_env()}.}
 }
 \value{
 A \code{character(1)} giving the absolute or relative path to the

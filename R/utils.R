@@ -55,6 +55,9 @@ get_list_indexing <- function(this_list, index) {
 #' assigned in alphabetical order in the case of duplicates.
 #'
 #' @param vec A character vector, assumed to start with alphabetical characters
+#' @param call The execution environment of the function that called
+#' \code{get_short_flags()}, used to name it in error messages. See
+#' \code{rlang::caller_env()}.
 #'
 #' @return A character vector with the same length as \code{vec} giving unique
 #' one-letter initials
@@ -74,14 +77,14 @@ get_list_indexing <- function(this_list, index) {
 #' initials <- slurmjobs:::get_short_flags(fruits)
 #' print(fruits)
 #'
-get_short_flags <- function(vec) {
+get_short_flags <- function(vec, call = rlang::caller_env()) {
     #   Try just taking the first letter of the names
     short_flags <- substr(vec, 1, 1)
 
     #   Get unused letters
     remaining_letters <- setdiff(letters, short_flags)
     if (length(remaining_letters) == 0) {
-        stop("Can't handle more than 26 loops.")
+        cli::cli_abort("Can't handle more than 26 loops.", call = call)
     }
 
     #   Overwrite duplicates with unused letters
@@ -172,6 +175,9 @@ parse_slurm_time <- function(tim) {
 #' @param should_exist A \code{logical(1)} vector. If TRUE, the specified script
 #' must already exist; if FALSE, it must not exist
 #' @param r_ok A \code{logical(1)} vector. If TRUE, \code{name} may end in '.R'
+#' @param call The execution environment of the function that called
+#' \code{parse_file_or_name()}, used to name it in error messages. See
+#' \code{rlang::caller_env()}.
 #'
 #' @return A \code{character(1)} giving the absolute or relative path to the
 #' shell script
@@ -197,10 +203,16 @@ parse_slurm_time <- function(tim) {
 #'     should_exist = FALSE, r_ok = TRUE
 #' )
 #' print(returned_scripts)
-parse_file_or_name <- function(name, should_exist, r_ok) {
+parse_file_or_name <- function(name, should_exist, r_ok, call = rlang::caller_env()) {
     #   Error if R script is passed when not 'r_ok'
     if (!r_ok && str_detect(name, "\\.R$")) {
-        stop("Expected a name or path to a shell script, not an R script")
+        cli::cli_abort(
+            c(
+                "Expected a name or path to a shell script, not an R script.",
+                "x" = "You supplied {.file {name}}."
+            ),
+            call = call
+        )
     }
 
     #   Convert name, R, or shell script extension into shell script extension
@@ -209,16 +221,22 @@ parse_file_or_name <- function(name, should_exist, r_ok) {
     #   Check if the file exists
     if (file.exists(name) != should_exist) {
         if (should_exist) {
-            stop(paste(name, "does not exist"))
+            cli::cli_abort("{.file {name}} does not exist.", call = call)
         } else {
-            stop(paste(name, "already exists"))
+            cli::cli_abort("{.file {name}} already exists.", call = call)
         }
     }
 
     #   Parent directory must exist
     if (basename(name) != name) {
         if (!dir.exists(dirname(name))) {
-            stop("Directory containing shell script must exist")
+            cli::cli_abort(
+                c(
+                    "Directory containing shell script must exist.",
+                    "x" = "{.path {dirname(name)}} does not exist."
+                ),
+                call = call
+            )
         }
     }
 

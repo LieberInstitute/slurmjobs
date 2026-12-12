@@ -72,23 +72,31 @@ job_single <- function(
     ## Check the email options
     valid_email_opts <- c("BEGIN", "END", "FAIL", "ALL")
     if (!email %in% valid_email_opts) {
-        stop("'email' should be one of the following options:\n",
-            paste(valid_email_opts, collapse = ", "),
-            call. = FALSE
-        )
+        cli::cli_abort(c(
+            "{.arg email} should be one of the following options:
+            {.or {.val {valid_email_opts}}}.",
+            "x" = "You supplied {.val {email}}."
+        ))
     }
 
     ## Check the validity of core and memory requests
     if (cores < 1) {
-        stop("'cores' should be at least 1", call. = FALSE)
+        cli::cli_abort(c(
+            "{.arg cores} should be at least 1.",
+            "x" = "You supplied {.val {cores}}."
+        ))
     }
     cores <- as.integer(cores)
 
     if (!grepl("^[1-9][0-9]*[KMGT]$", memory)) {
-        stop(
-            "Could not parse memory request. Must be a character containing a positive integer and units 'K', 'M', 'G', or 'T'.",
-            call. = FALSE
-        )
+        memory_units <- c("K", "M", "G", "T")
+        cli::cli_abort(c(
+            "Could not parse memory request.",
+            "i" = "{.arg memory} must be a character containing a positive
+            integer and units {.or {.val {memory_units}}}, such as
+            {.val 10G}.",
+            "x" = "You supplied {.val {memory}}."
+        ))
     }
 
     ## Specify the array options if a task number was specified
@@ -102,12 +110,20 @@ job_single <- function(
     #   currently break the overly simple regex (e.g. '00-00:00', '1-25:61:61'),
     #   but these are unlikely to be specified by accident
     if (!grepl("^([0-9]+-)?[0-9]{1,2}(:[0-9]{1,2}){0,2}$", time_limit)) {
-        stop("Invalid 'time_limit' specification. See https://slurm.schedmd.com/sbatch.html for accepted time formats.")
+        cli::cli_abort(c(
+            "Invalid {.arg time_limit} specification.",
+            "x" = "You supplied {.val {time_limit}}.",
+            "i" = "See {.url https://slurm.schedmd.com/sbatch.html} for
+            accepted time formats."
+        ))
     }
 
     ## Create the logs directory
     if (create_logdir) {
-        message(paste(Sys.time(), "creating the logs directory at: ", logdir))
+        cli::cli_inform(c(
+            "i" = "{format(Sys.time())} creating the logs directory at
+            {.path {logdir}}."
+        ))
         dir.create(logdir, showWarnings = FALSE)
     }
 
@@ -168,7 +184,9 @@ date
 
     ## Write to a file?
     if (create_shell) {
-        message(paste(Sys.time(), "creating the shell file", sh_file))
+        cli::cli_inform(c(
+            "i" = "{format(Sys.time())} creating the shell file {.file {sh_file}}."
+        ))
         message(paste("To submit the job use: sbatch", sh_file))
         cat(script, file = sh_file)
         return(invisible(script))

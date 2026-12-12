@@ -1,6 +1,6 @@
 Package: slurmjobs
 Title: Helper Functions for SLURM jobs
-Version: 1.5.1
+Version: 1.5.2
 Date: 2026-12-12
 Authors@R: 
     person("Nicholas J.", "Eagles", email = "nickeagles77@gmail.com", role = c("aut", "cre"),
@@ -27,12 +27,14 @@ Suggests:
 Config/testthat/edition: 3
 VignetteBuilder: knitr
 Imports:
+    cli (>= 3.6.0),
     dplyr,
     fs,
     glue,
     here,
     stringr,
     purrr,
+    rlang (>= 1.0.0),
     utils,
     tools,
     lubridate
